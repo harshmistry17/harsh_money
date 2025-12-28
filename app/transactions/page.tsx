@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import DashboardPageLayout from "@/components/dashboard/layout";
 import AtomIcon from "@/components/icons/atom";
+import AuthGuard from "@/components/auth/auth-guard";
 import TransactionForm from "@/components/transactions/transaction-form";
 import QuickTemplates from "@/components/transactions/quick-templates";
 import TransactionsTable from "@/components/transactions/transactions-table";
@@ -159,13 +160,14 @@ export default function TransactionsPage() {
   }
 
   return (
-    <DashboardPageLayout
-      header={{
-        title: "Transactions",
-        description: "Manage your transactions",
-        icon: AtomIcon,
-      }}
-    >
+    <AuthGuard requireAdmin={true}>
+      <DashboardPageLayout
+        header={{
+          title: "Transactions",
+          description: "Manage your transactions",
+          icon: AtomIcon,
+        }}
+      >
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
         {/* Column 1: Transaction Form (25%) */}
         <div className="lg:col-span-1">
@@ -197,5 +199,6 @@ export default function TransactionsPage() {
         />
       )}
     </DashboardPageLayout>
+    </AuthGuard>
   );
 }

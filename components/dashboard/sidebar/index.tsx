@@ -37,6 +37,8 @@ import { useIsV0 } from "@/lib/v0-context";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useUser } from "@/lib/hooks/useUser";
+import { logout } from "@/lib/auth";
+import { useRouter } from "next/navigation";
 
 // This is sample data for the sidebar
 const data = {
@@ -163,6 +165,12 @@ export function DashboardSidebar({
 }: React.ComponentProps<typeof Sidebar>) {
   const isV0 = useIsV0();
   const { userData } = useUser();
+  const router = useRouter();
+
+  const handleLogout = () => {
+    logout();
+    router.push('/login');
+  };
 
   return (
     <Sidebar {...props} className={cn("py-sides", className)}>
@@ -257,6 +265,13 @@ export function DashboardSidebar({
                       <button className="flex items-center px-4 py-2 text-sm hover:bg-accent">
                         <GearIcon className="mr-2 h-4 w-4" />
                         Settings
+                      </button>
+                      <button
+                        onClick={handleLogout}
+                        className="flex items-center px-4 py-2 text-sm hover:bg-accent text-red-500"
+                      >
+                        <LockIcon className="mr-2 h-4 w-4" />
+                        Logout
                       </button>
                     </div>
                   </PopoverContent>

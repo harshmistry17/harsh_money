@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import DashboardPageLayout from "@/components/dashboard/layout";
 import ProcessorIcon from "@/components/icons/proccesor";
+import AuthGuard from "@/components/auth/auth-guard";
 import FixedTransactionForm from "@/components/fixed-transactions/fixed-transaction-form";
 import FixedTransactionCards from "@/components/fixed-transactions/fixed-transaction-cards";
 import FixedTransactionEditDialog from "@/components/fixed-transactions/fixed-transaction-edit-dialog";
@@ -176,11 +177,12 @@ export default function FixedTransactionsPage() {
   }
 
   return (
-    <DashboardPageLayout
-      header={{
-        title: "Fixed Transaction",
-        description: "Manage your fixed transactions",
-        icon: ProcessorIcon,
+    <AuthGuard requireAdmin={true}>
+      <DashboardPageLayout
+        header={{
+          title: "Fixed Transaction",
+          description: "Manage your fixed transactions",
+          icon: ProcessorIcon,
       }}
     >
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -221,5 +223,6 @@ export default function FixedTransactionsPage() {
         />
       )}
     </DashboardPageLayout>
+    </AuthGuard>
   );
 }

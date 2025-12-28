@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import DashboardPageLayout from "@/components/dashboard/layout";
 import CuteRobotIcon from "@/components/icons/cute-robot";
+import AuthGuard from "@/components/auth/auth-guard";
 import { createClient } from "@/lib/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -118,13 +119,14 @@ export default function AccountsPage() {
   };
 
   return (
-    <DashboardPageLayout
-      header={{
-        title: "Accounts",
-        description: "Manage your accounts",
-        icon: CuteRobotIcon,
-      }}
-    >
+    <AuthGuard requireAdmin={true}>
+      <DashboardPageLayout
+        header={{
+          title: "Accounts",
+          description: "Manage your accounts",
+          icon: CuteRobotIcon,
+        }}
+      >
       {/* ===== MAIN GRID ===== */}
       <div className="grid grid-cols-12 gap-6">
 
@@ -314,5 +316,6 @@ export default function AccountsPage() {
 
       </div>
     </DashboardPageLayout>
+    </AuthGuard>
   );
 }

@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import DashboardPageLayout from "@/components/dashboard/layout";
 import LockIcon from "@/components/icons/lock";
+import AuthGuard from "@/components/auth/auth-guard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -203,11 +204,12 @@ export default function GoalsPage() {
   };
 
   return (
-    <DashboardPageLayout
-      header={{
-        title: "Goals",
-        description: "Manage your life goals and wishlists",
-        icon: LockIcon,
+    <AuthGuard requireAdmin={true}>
+      <DashboardPageLayout
+        header={{
+          title: "Goals",
+          description: "Manage your life goals and wishlists",
+          icon: LockIcon,
       }}
     >
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -672,5 +674,6 @@ export default function GoalsPage() {
         </Dialog>
       )}
     </DashboardPageLayout>
+    </AuthGuard>
   );
 }

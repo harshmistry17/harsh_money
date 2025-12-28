@@ -9,6 +9,7 @@ import DashboardStat from "@/components/dashboard/stat";
 import GearIcon from "@/components/icons/gear";
 import CategoryTransactions from "@/components/dashboard/category-transactions";
 import type { DailyTransactionData, Transaction } from "@/lib/types/transaction";
+import AuthGuard from "@/components/auth/auth-guard";
 
 interface Account {
   id: string;
@@ -95,51 +96,53 @@ export default function DashboardOverview() {
   const displayAccounts = accounts.filter(account => account.account_type !== "saving");
 
   return (
-    <DashboardPageLayout
-      header={{
-        title: "Dashboard",
-        description: "Welcome to your financial dashboard overview.",
-        icon: BracketsIcon,
-      }}
-    >
-      {/* Account Cards - 5 per row (excluding saving accounts) */}
-      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-6 mb-6">
-        {displayAccounts.length === 0 ? (
-          <div className="col-span-full text-center text-muted-foreground py-8">
-            No accounts yet. Create your first account in the Accounts page!
+    <AuthGuard requireAdmin={true}>
+      <DashboardPageLayout
+        header={{
+          title: "Dashboard",
+          description: "Welcome to your financial dashboard overview.",
+          icon: BracketsIcon,
+        }}
+      >
+        {/* Account Cards - 5 per row (excluding saving accounts) */}
+        <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-6 mb-6">
+          {displayAccounts.length === 0 ? (
+            <div className="col-span-full text-center text-muted-foreground py-8">
+              No accounts yet. Create your first account in the Accounts page!
+            </div>
+          ) : (
+            displayAccounts.map((account) => {
+              const netFlow = account.monthlyIncome - account.monthlySpending;
+              const direction = netFlow >= 0 ? "up" : "down";
+              const intent = netFlow >= 0 ? "positive" : "negative";
+
+              return (
+                <DashboardStat
+                  key={account.id}
+                  label={account.account_name}
+                  value={`₹${account.current_amount.toFixed(2)}`}
+                  description={account.account_type.toUpperCase()}
+                  icon={GearIcon}
+                  intent={intent}
+                  direction={(account.monthlyIncome > 0 || account.monthlySpending > 0) ? direction : undefined}
+                  tag={netFlow !== 0 ? `${netFlow >= 0 ? "+" : ""}₹${Math.abs(netFlow).toFixed(0)}` : undefined}
+                  accountColor={account.account_color}
+                />
+              );
+            })
+          )}
+        </div>
+
+        {/* Chart and Category Transactions - 75% / 25% split */}
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 mb-6">
+          <div className="lg:col-span-3">
+            <DashboardChart />
           </div>
-        ) : (
-          displayAccounts.map((account) => {
-            const netFlow = account.monthlyIncome - account.monthlySpending;
-            const direction = netFlow >= 0 ? "up" : "down";
-            const intent = netFlow >= 0 ? "positive" : "negative";
-
-            return (
-              <DashboardStat
-                key={account.id}
-                label={account.account_name}
-                value={`₹${account.current_amount.toFixed(2)}`}
-                description={account.account_type.toUpperCase()}
-                icon={GearIcon}
-                intent={intent}
-                direction={(account.monthlyIncome > 0 || account.monthlySpending > 0) ? direction : undefined}
-                tag={netFlow !== 0 ? `${netFlow >= 0 ? "+" : ""}₹${Math.abs(netFlow).toFixed(0)}` : undefined}
-                accountColor={account.account_color}
-              />
-            );
-          })
-        )}
-      </div>
-
-      {/* Chart and Category Transactions - 75% / 25% split */}
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 mb-6">
-        <div className="lg:col-span-3">
-          <DashboardChart />
+          <div className="lg:col-span-1">
+            <CategoryTransactions />
+          </div>
         </div>
-        <div className="lg:col-span-1">
-          <CategoryTransactions />
-        </div>
-      </div>
-    </DashboardPageLayout>
+      </DashboardPageLayout>
+    </AuthGuard>
   );
 }

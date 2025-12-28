@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import DashboardPageLayout from "@/components/dashboard/layout";
 import LockIcon from "@/components/icons/lock";
+import AuthGuard from "@/components/auth/auth-guard";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -92,11 +93,12 @@ export default function NotesPage() {
   };
 
   return (
-    <DashboardPageLayout
-      header={{
-        title: "Notes",
-        description: "Manage your notes",
-        icon: LockIcon,
+    <AuthGuard requireAdmin={true}>
+      <DashboardPageLayout
+        header={{
+          title: "Notes",
+          description: "Manage your notes",
+          icon: LockIcon,
       }}
     >
       {/* 12-column layout */}
@@ -242,5 +244,6 @@ export default function NotesPage() {
         </Dialog>
       )}
     </DashboardPageLayout>
+    </AuthGuard>
   );
 }

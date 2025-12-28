@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import DashboardPageLayout from "@/components/dashboard/layout";
 import EmailIcon from "@/components/icons/email";
+import AuthGuard from "@/components/auth/auth-guard";
 import ProjectForm from "@/components/projects/project-form";
 import ProjectCards from "@/components/projects/project-cards";
 import ProjectEditDialog from "@/components/projects/project-edit-dialog";
@@ -78,11 +79,12 @@ export default function ProjectsPage() {
   }
 
   return (
-    <DashboardPageLayout
-      header={{
-        title: "Projects",
-        description: "Manage your projects",
-        icon: EmailIcon,
+    <AuthGuard requireAdmin={true}>
+      <DashboardPageLayout
+        header={{
+          title: "Projects",
+          description: "Manage your projects",
+          icon: EmailIcon,
       }}
     >
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
@@ -120,5 +122,6 @@ export default function ProjectsPage() {
         />
       )}
     </DashboardPageLayout>
+    </AuthGuard>
   );
 }
