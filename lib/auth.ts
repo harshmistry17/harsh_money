@@ -17,7 +17,7 @@ export async function verifyPassword(password: string, hash: string): Promise<bo
   return await bcrypt.compare(password, hash);
 }
 
-export async function signup(email: string, password: string, fullName: string) {
+export async function signup(email: string, password: string, fullName: string, contact?: string) {
   const supabase = createClient();
 
   // Check if user already exists
@@ -41,8 +41,10 @@ export async function signup(email: string, password: string, fullName: string) 
       email,
       password_hash: passwordHash,
       full_name: fullName,
+      contact: contact || null,
       role: 'user',
       is_verified: false,
+      status: 1,
     })
     .select()
     .single();

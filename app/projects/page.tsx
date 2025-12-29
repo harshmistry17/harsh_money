@@ -10,6 +10,7 @@ import ProjectEditDialog from "@/components/projects/project-edit-dialog";
 import ProjectStatusUpdateDialog from "@/components/projects/project-status-update-dialog";
 import { createClient } from "@/lib/supabase/client";
 import type { Project } from "@/lib/types/project";
+import { getCurrentUser } from "@/lib/auth";
 
 export default function ProjectsPage() {
   const [projects, setProjects] = useState<Project[]>([]);
@@ -18,15 +19,21 @@ export default function ProjectsPage() {
   const [updatingStatusProject, setUpdatingStatusProject] = useState<Project | null>(null);
 
   const supabase = createClient();
+  const user = getCurrentUser();
 
   useEffect(() => {
-    fetchProjects();
+    if (user) {
+      fetchProjects();
+    }
   }, []);
 
   const fetchProjects = async () => {
+    if (!user) return;
+
     const { data } = await supabase
       .from("m_projects_management")
       .select("*")
+      .eq("user_id", user.id)
       .order("created_at", { ascending: false });
 
     if (data) setProjects(data);
@@ -56,9 +63,10 @@ export default function ProjectsPage() {
   };
 
   const handleDeleteProject = async (projectId: string) => {
+    if (!user) return;
     if (!confirm("Are you sure you want to delete this project?")) return;
 
-    await supabase.from("m_projects_management").delete().eq("id", projectId);
+    await supabase.from("m_projects_management").delete().eq("id", projectId).eq("user_id", user.id);
     fetchProjects();
   };
 
@@ -79,7 +87,7 @@ export default function ProjectsPage() {
   }
 
   return (
-    <AuthGuard requireAdmin={true}>
+    <AuthGuard>
       <DashboardPageLayout
         header={{
           title: "Projects",

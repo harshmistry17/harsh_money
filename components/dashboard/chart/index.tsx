@@ -13,6 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Bullet } from "@/components/ui/bullet";
 import { createClient } from "@/lib/supabase/client";
 import type { DailyTransactionData, Transaction } from "@/lib/types/transaction";
+import { getCurrentUser } from "@/lib/auth";
 
 type ChartDataPoint = {
   date: string;
@@ -50,16 +51,22 @@ export default function DashboardChart() {
     year: [],
   });
   const supabase = createClient();
+  const user = getCurrentUser();
 
   React.useEffect(() => {
-    fetchTransactionData();
+    if (user) {
+      fetchTransactionData();
+    }
   }, []);
 
   const fetchTransactionData = async () => {
+    if (!user) return;
+
     // Fetch all daily transaction data
     const { data: dailyData, error } = await supabase
       .from("m_transaction")
       .select("*")
+      .eq("user_id", user.id)
       .order("date", { ascending: true });
 
     if (error || !dailyData) {

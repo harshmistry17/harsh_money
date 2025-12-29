@@ -10,6 +10,7 @@ import TransactionsTable from "@/components/transactions/transactions-table";
 import TransactionEditDialog from "@/components/transactions/transaction-edit-dialog";
 import { createClient } from "@/lib/supabase/client";
 import type { Transaction, Account, DailyTransactionData } from "@/lib/types/transaction";
+import { getCurrentUser } from "@/lib/auth";
 
 export default function TransactionsPage() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -18,9 +19,12 @@ export default function TransactionsPage() {
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
 
   const supabase = createClient();
+  const user = getCurrentUser();
 
   useEffect(() => {
-    fetchData();
+    if (user) {
+      fetchData();
+    }
   }, []);
 
   const fetchData = async () => {
@@ -29,9 +33,12 @@ export default function TransactionsPage() {
   };
 
   const fetchTransactions = async () => {
+    if (!user) return;
+
     const { data } = await supabase
       .from("m_transaction")
       .select("*")
+      .eq("user_id", user.id)
       .order("date", { ascending: false });
 
     if (data) {
@@ -47,9 +54,12 @@ export default function TransactionsPage() {
   };
 
   const fetchAccounts = async () => {
+    if (!user) return;
+
     const { data } = await supabase
       .from("m_account")
       .select("id, account_name, account_color, current_amount")
+      .eq("user_id", user.id)
       .eq("is_archived", false)
       .order("account_name");
 
@@ -70,12 +80,14 @@ export default function TransactionsPage() {
   };
 
   const handleDeleteTransaction = async (transactionId: string) => {
+    if (!user) return;
     if (!confirm("Are you sure you want to delete this transaction?")) return;
 
     // Find which date contains this transaction
     const { data: allDailyData } = await supabase
       .from("m_transaction")
       .select("*")
+      .eq("user_id", user.id)
       .order("date", { ascending: false });
 
     if (allDailyData) {
@@ -107,7 +119,8 @@ export default function TransactionsPage() {
                   await supabase
                     .from("m_account")
                     .update({ current_amount: transferAccount.current_amount - transaction.amount })
-                    .eq("id", transaction.transfer_account_id);
+                    .eq("id", transaction.transfer_account_id)
+                    .eq("user_id", user.id);
                 }
               }
             }
@@ -115,7 +128,8 @@ export default function TransactionsPage() {
             await supabase
               .from("m_account")
               .update({ current_amount: newAmount })
-              .eq("id", transaction.account_id);
+              .eq("id", transaction.account_id)
+              .eq("user_id", user.id);
           }
 
           // Remove transaction from the array
@@ -123,7 +137,7 @@ export default function TransactionsPage() {
 
           if (updatedTransactions.length === 0) {
             // Delete the entire day record if no transactions left
-            await supabase.from("m_transaction").delete().eq("date", dailyData.date);
+            await supabase.from("m_transaction").delete().eq("date", dailyData.date).eq("user_id", user.id);
           } else {
             // Update with remaining transactions
             await supabase
@@ -132,7 +146,8 @@ export default function TransactionsPage() {
                 transaction_data: updatedTransactions,
                 updated_at: new Date().toISOString(),
               })
-              .eq("date", dailyData.date);
+              .eq("date", dailyData.date)
+              .eq("user_id", user.id);
           }
 
           break;
@@ -160,7 +175,7 @@ export default function TransactionsPage() {
   }
 
   return (
-    <AuthGuard requireAdmin={true}>
+    <AuthGuard>
       <DashboardPageLayout
         header={{
           title: "Transactions",

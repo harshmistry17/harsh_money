@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/select";
 import { Plus, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { getCurrentUser } from "@/lib/auth";
 import type { ProjectStatus, ReferenceLink } from "@/lib/types/project";
 
 interface ProjectFormProps {
@@ -35,6 +36,7 @@ export default function ProjectForm({ onSubmit }: ProjectFormProps) {
   const [linkTitle, setLinkTitle] = useState("");
 
   const supabase = createClient();
+  const user = getCurrentUser();
 
   const handleAddLink = () => {
     if (linkUrl && linkTitle) {
@@ -51,6 +53,7 @@ export default function ProjectForm({ onSubmit }: ProjectFormProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user) return;
 
     const project = {
       project_name: projectName,
@@ -59,6 +62,7 @@ export default function ProjectForm({ onSubmit }: ProjectFormProps) {
       start_date: startDate || null,
       end_date: endDate || null,
       status,
+      user_id: user.id,
     };
 
     await supabase.from("m_projects_management").insert(project);

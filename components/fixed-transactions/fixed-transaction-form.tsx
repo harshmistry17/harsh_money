@@ -13,6 +13,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { createClient } from "@/lib/supabase/client";
+import { getCurrentUser } from "@/lib/auth";
 import type { Account, TransactionType, RecurrenceType } from "@/lib/types/fixed-transaction";
 import { CATEGORIES } from "@/lib/constants";
 
@@ -32,15 +33,21 @@ export default function FixedTransactionForm({ onSubmit }: FixedTransactionFormP
   const [recurrence, setRecurrence] = useState<RecurrenceType>("monthly");
 
   const supabase = createClient();
+  const user = getCurrentUser();
 
   useEffect(() => {
-    fetchAccounts();
+    if (user) {
+      fetchAccounts();
+    }
   }, []);
 
   const fetchAccounts = async () => {
+    if (!user) return;
+
     const { data } = await supabase
       .from("m_account")
       .select("id, account_name, account_color, current_amount")
+      .eq("user_id", user.id)
       .eq("is_archived", false)
       .order("account_name");
 
@@ -49,6 +56,7 @@ export default function FixedTransactionForm({ onSubmit }: FixedTransactionFormP
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user) return;
 
     const fixedTransaction = {
       name,
@@ -59,6 +67,7 @@ export default function FixedTransactionForm({ onSubmit }: FixedTransactionFormP
       transfer_account_id: transactionType === "transfer" ? transferAccountId : null,
       recurrence,
       next_due_date: nextDueDate,
+      user_id: user.id,
     };
 
     await supabase.from("m_fixed_transaction").insert(fixedTransaction);

@@ -14,6 +14,7 @@ export default function SignupPage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [fullName, setFullName] = useState("");
+  const [contact, setContact] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -36,7 +37,7 @@ export default function SignupPage() {
     setLoading(true);
 
     try {
-      await signup(email, password, fullName);
+      await signup(email, password, fullName, contact);
       setSuccess(true);
       setTimeout(() => {
         router.push("/login");
@@ -92,6 +93,17 @@ export default function SignupPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
+                  required
+                />
+              </div>
+
+              <div>
+                <Label className="uppercase text-xs">Contact Number</Label>
+                <Input
+                  type="tel"
+                  value={contact}
+                  onChange={(e) => setContact(e.target.value)}
+                  placeholder="+1234567890"
                   required
                 />
               </div>

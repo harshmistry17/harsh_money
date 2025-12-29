@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { SidebarTrigger } from "@/components/ui/sidebar";
@@ -7,13 +8,19 @@ import MonkeyIcon from "@/components/icons/monkey";
 import MobileNotifications from "@/components/dashboard/notifications/mobile-notifications";
 import type { MockData } from "@/types/dashboard";
 import BellIcon from "@/components/icons/bell";
+import { isAdmin } from "@/lib/auth";
 
 interface MobileHeaderProps {
   mockData: MockData;
 }
 
 export function MobileHeader({ mockData }: MobileHeaderProps) {
+  const [userIsAdmin, setUserIsAdmin] = useState(false);
   const unreadCount = mockData.notifications.filter((n) => !n.read).length;
+
+  useEffect(() => {
+    setUserIsAdmin(isAdmin());
+  }, []);
 
   return (
     <div className="lg:hidden h-header-mobile sticky top-0 z-50 bg-background/95 backdrop-blur-sm border-b border-border">
@@ -30,30 +37,35 @@ export function MobileHeader({ mockData }: MobileHeaderProps) {
           </div>
         </div>
 
-        <Sheet>
-          {/* Right: Notifications Menu */}
-          <SheetTrigger asChild>
-            <Button variant="secondary" size="icon" className="relative">
-              {unreadCount > 0 && (
-                <Badge className="absolute border-2 border-background -top-1 -left-2 h-5 w-5 text-xs p-0 flex items-center justify-center">
-                  {unreadCount > 9 ? "9+" : unreadCount}
-                </Badge>
-              )}
-              <BellIcon className="size-4" />
-            </Button>
-          </SheetTrigger>
+        {/* Right: Notifications Menu - Only visible for admin */}
+        {userIsAdmin && (
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button variant="secondary" size="icon" className="relative">
+                {unreadCount > 0 && (
+                  <Badge className="absolute border-2 border-background -top-1 -left-2 h-5 w-5 text-xs p-0 flex items-center justify-center">
+                    {unreadCount > 9 ? "9+" : unreadCount}
+                  </Badge>
+                )}
+                <BellIcon className="size-4" />
+              </Button>
+            </SheetTrigger>
 
-          {/* Notifications Sheet */}
-          <SheetContent
-            closeButton={false}
-            side="right"
-            className="w-[80%] max-w-md p-0"
-          >
-            <MobileNotifications
-              initialNotifications={mockData.notifications}
-            />
-          </SheetContent>
-        </Sheet>
+            {/* Notifications Sheet */}
+            <SheetContent
+              closeButton={false}
+              side="right"
+              className="w-[80%] max-w-md p-0"
+            >
+              <MobileNotifications
+                initialNotifications={mockData.notifications}
+              />
+            </SheetContent>
+          </Sheet>
+        )}
+
+        {/* Placeholder for non-admin users to maintain layout */}
+        {!userIsAdmin && <div className="w-10" />}
       </div>
     </div>
   );

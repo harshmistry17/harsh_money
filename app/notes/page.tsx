@@ -17,6 +17,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { createClient } from "@/lib/supabase/client";
+import { getCurrentUser } from "@/lib/auth";
 
 interface Note {
   id: string;
@@ -34,15 +35,21 @@ export default function NotesPage() {
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
 
   const supabase = createClient();
+  const user = getCurrentUser();
 
   useEffect(() => {
-    fetchNotes();
+    if (user) {
+      fetchNotes();
+    }
   }, []);
 
   const fetchNotes = async () => {
+    if (!user) return;
+
     const { data } = await supabase
       .from("m_notes")
       .select("*")
+      .eq("user_id", user.id)
       .order("created_at", { ascending: false });
 
     if (data) setNotes(data);
@@ -50,10 +57,12 @@ export default function NotesPage() {
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user) return;
 
     await supabase.from("m_notes").insert({
       title,
       description,
+      user_id: user.id,
     });
 
     setTitle("");
@@ -69,7 +78,7 @@ export default function NotesPage() {
   const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!editingNote) return;
+    if (!editingNote || !user) return;
 
     await supabase
       .from("m_notes")
@@ -78,7 +87,8 @@ export default function NotesPage() {
         description: editingNote.description,
         updated_at: new Date().toISOString(),
       })
-      .eq("id", editingNote.id);
+      .eq("id", editingNote.id)
+      .eq("user_id", user.id);
 
     setIsEditDialogOpen(false);
     setEditingNote(null);
@@ -86,14 +96,15 @@ export default function NotesPage() {
   };
 
   const handleDelete = async (id: string) => {
+    if (!user) return;
     if (confirm("Are you sure you want to delete this note?")) {
-      await supabase.from("m_notes").delete().eq("id", id);
+      await supabase.from("m_notes").delete().eq("id", id).eq("user_id", user.id);
       fetchNotes();
     }
   };
 
   return (
-    <AuthGuard requireAdmin={true}>
+    <AuthGuard>
       <DashboardPageLayout
         header={{
           title: "Notes",

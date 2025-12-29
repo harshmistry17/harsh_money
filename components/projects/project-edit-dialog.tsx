@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/select";
 import { Plus, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { getCurrentUser } from "@/lib/auth";
 import type { Project, ProjectStatus, ReferenceLink } from "@/lib/types/project";
 
 interface ProjectEditDialogProps {
@@ -48,6 +49,7 @@ export default function ProjectEditDialog({
   const [linkTitle, setLinkTitle] = useState("");
 
   const supabase = createClient();
+  const user = getCurrentUser();
 
   const handleAddLink = () => {
     if (linkUrl && linkTitle) {
@@ -64,6 +66,7 @@ export default function ProjectEditDialog({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user) return;
 
     const updatedProject = {
       project_name: projectName,
@@ -78,7 +81,8 @@ export default function ProjectEditDialog({
     await supabase
       .from("m_projects_management")
       .update(updatedProject)
-      .eq("id", project.id);
+      .eq("id", project.id)
+      .eq("user_id", user.id);
 
     onSuccess();
   };

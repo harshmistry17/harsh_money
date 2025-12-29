@@ -10,6 +10,7 @@ import GearIcon from "@/components/icons/gear";
 import CategoryTransactions from "@/components/dashboard/category-transactions";
 import type { DailyTransactionData, Transaction } from "@/lib/types/transaction";
 import AuthGuard from "@/components/auth/auth-guard";
+import { getCurrentUser } from "@/lib/auth";
 
 interface Account {
   id: string;
@@ -28,16 +29,22 @@ interface AccountWithStats extends Account {
 export default function DashboardOverview() {
   const [accounts, setAccounts] = useState<AccountWithStats[]>([]);
   const supabase = createClient();
+  const user = getCurrentUser();
 
   useEffect(() => {
-    fetchAccountsWithStats();
+    if (user) {
+      fetchAccountsWithStats();
+    }
   }, []);
 
   const fetchAccountsWithStats = async () => {
+    if (!user) return;
+
     // Fetch accounts
     const { data: accountsData, error: accountsError } = await supabase
       .from("m_account")
       .select("*")
+      .eq("user_id", user.id)
       .eq("is_archived", false)
       .order("created_at", { ascending: false });
 
@@ -58,6 +65,7 @@ export default function DashboardOverview() {
     const { data: dailyData, error: dailyError } = await supabase
       .from("m_transaction")
       .select("*")
+      .eq("user_id", user.id)
       .gte("date", startOfMonth)
       .lte("date", endOfMonth);
 
@@ -96,7 +104,7 @@ export default function DashboardOverview() {
   const displayAccounts = accounts.filter(account => account.account_type !== "saving");
 
   return (
-    <AuthGuard requireAdmin={true}>
+    <AuthGuard>
       <DashboardPageLayout
         header={{
           title: "Dashboard",

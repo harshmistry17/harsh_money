@@ -12,6 +12,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { createClient } from "@/lib/supabase/client";
+import { getCurrentUser } from "@/lib/auth";
 import type { Account, TransactionType, TransactionTemplate } from "@/lib/types/transaction";
 import { CATEGORIES } from "@/lib/constants";
 
@@ -35,18 +36,24 @@ export default function TemplateForm({ onSuccess, initialData }: TemplateFormPro
   const [templateCounter, setTemplateCounter] = useState(1);
 
   const supabase = createClient();
+  const user = getCurrentUser();
 
   useEffect(() => {
-    fetchAccounts();
-    if (!initialData) {
-      fetchTemplateCounter();
+    if (user) {
+      fetchAccounts();
+      if (!initialData) {
+        fetchTemplateCounter();
+      }
     }
   }, []);
 
   const fetchAccounts = async () => {
+    if (!user) return;
+
     const { data } = await supabase
       .from("m_account")
       .select("id, account_name, account_color, current_amount")
+      .eq("user_id", user.id)
       .eq("is_archived", false)
       .order("account_name");
 
@@ -54,9 +61,12 @@ export default function TemplateForm({ onSuccess, initialData }: TemplateFormPro
   };
 
   const fetchTemplateCounter = async () => {
+    if (!user) return;
+
     const { count } = await supabase
       .from("m_template")
-      .select("*", { count: "exact", head: true });
+      .select("*", { count: "exact", head: true })
+      .eq("user_id", user.id);
 
     setTemplateCounter((count || 0) + 1);
   };
@@ -70,6 +80,7 @@ export default function TemplateForm({ onSuccess, initialData }: TemplateFormPro
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user) return;
 
     const template = {
       account_id: accountId,
@@ -85,7 +96,8 @@ export default function TemplateForm({ onSuccess, initialData }: TemplateFormPro
       await supabase
         .from("m_template")
         .update(template)
-        .eq("id", initialData.id);
+        .eq("id", initialData.id)
+        .eq("user_id", user.id);
     } else {
       // Create new template
       const templateId = generateTemplateId();
@@ -93,6 +105,7 @@ export default function TemplateForm({ onSuccess, initialData }: TemplateFormPro
         ...template,
         template_id: templateId,
         template_name: templateId,
+        user_id: user.id,
       });
     }
 

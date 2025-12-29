@@ -21,11 +21,7 @@ export default function AuthGuard({ children, requireAdmin = false }: AuthGuardP
     if (publicRoutes.includes(pathname)) {
       if (user) {
         // Redirect authenticated users away from login/signup
-        if (user.role === 'admin') {
-          router.push('/');
-        } else {
-          router.push('/coming-soon');
-        }
+        router.push('/');
       }
       return;
     }
@@ -36,9 +32,9 @@ export default function AuthGuard({ children, requireAdmin = false }: AuthGuardP
       return;
     }
 
-    // Check admin requirement
+    // Check admin requirement (if any specific pages need admin-only access)
     if (requireAdmin && !isAdmin()) {
-      router.push('/coming-soon');
+      router.push('/');
     }
   }, [pathname, router, requireAdmin]);
 

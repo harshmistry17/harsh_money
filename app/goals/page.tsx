@@ -24,6 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { createClient } from "@/lib/supabase/client";
+import { getCurrentUser } from "@/lib/auth";
 
 interface Goal {
   id: string;
@@ -71,15 +72,21 @@ export default function GoalsPage() {
   const [isWishlistDialogOpen, setIsWishlistDialogOpen] = useState(false);
 
   const supabase = createClient();
+  const user = getCurrentUser();
 
   useEffect(() => {
-    fetchGoals();
+    if (user) {
+      fetchGoals();
+    }
   }, []);
 
   const fetchGoals = async () => {
+    if (!user) return;
+
     const { data } = await supabase
       .from("m_goal")
       .select("*")
+      .eq("user_id", user.id)
       .order("created_at", { ascending: false });
 
     if (data) {
@@ -90,6 +97,7 @@ export default function GoalsPage() {
 
   const handleAddGoal = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user) return;
 
     await supabase.from("m_goal").insert({
       type: "goal",
@@ -98,6 +106,7 @@ export default function GoalsPage() {
       dedication,
       deadline: goalDeadline || null,
       clarity: clarity ? parseInt(clarity) : null,
+      user_id: user.id,
     });
 
     setGoalTitle("");
@@ -110,6 +119,7 @@ export default function GoalsPage() {
 
   const handleAddWishlist = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user) return;
 
     await supabase.from("m_goal").insert({
       type: "wishlist",
@@ -117,6 +127,7 @@ export default function GoalsPage() {
       value_cost: cost || null,
       remark,
       deadline: wishlistDeadline || null,
+      user_id: user.id,
     });
 
     setWishlistTitle("");
@@ -138,7 +149,7 @@ export default function GoalsPage() {
 
   const handleUpdateGoal = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingGoal) return;
+    if (!editingGoal || !user) return;
 
     await supabase
       .from("m_goal")
@@ -150,7 +161,8 @@ export default function GoalsPage() {
         clarity: editingGoal.clarity,
         updated_at: new Date().toISOString(),
       })
-      .eq("id", editingGoal.id);
+      .eq("id", editingGoal.id)
+      .eq("user_id", user.id);
 
     setIsGoalDialogOpen(false);
     setEditingGoal(null);
@@ -159,7 +171,7 @@ export default function GoalsPage() {
 
   const handleUpdateWishlist = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingWishlist) return;
+    if (!editingWishlist || !user) return;
 
     await supabase
       .from("m_goal")
@@ -170,7 +182,8 @@ export default function GoalsPage() {
         deadline: editingWishlist.deadline,
         updated_at: new Date().toISOString(),
       })
-      .eq("id", editingWishlist.id);
+      .eq("id", editingWishlist.id)
+      .eq("user_id", user.id);
 
     setIsWishlistDialogOpen(false);
     setEditingWishlist(null);
@@ -178,8 +191,9 @@ export default function GoalsPage() {
   };
 
   const handleDelete = async (id: string) => {
+    if (!user) return;
     if (confirm("Are you sure you want to delete this?")) {
-      await supabase.from("m_goal").delete().eq("id", id);
+      await supabase.from("m_goal").delete().eq("id", id).eq("user_id", user.id);
       fetchGoals();
     }
   };
@@ -204,7 +218,7 @@ export default function GoalsPage() {
   };
 
   return (
-    <AuthGuard requireAdmin={true}>
+    <AuthGuard>
       <DashboardPageLayout
         header={{
           title: "Goals",

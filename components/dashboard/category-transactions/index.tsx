@@ -6,6 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { createClient } from "@/lib/supabase/client";
 import { Bullet } from "@/components/ui/bullet";
 import type { Transaction } from "@/lib/types/transaction";
+import { getCurrentUser } from "@/lib/auth";
 
 type TimePeriod = "week" | "month" | "year";
 
@@ -21,12 +22,17 @@ export default function CategoryTransactions() {
   const [loading, setLoading] = useState(true);
 
   const supabase = createClient();
+  const user = getCurrentUser();
 
   useEffect(() => {
-    fetchCategoryData();
+    if (user) {
+      fetchCategoryData();
+    }
   }, [activeTab]);
 
   const fetchCategoryData = async () => {
+    if (!user) return;
+
     setLoading(true);
     try {
       const now = new Date();
@@ -52,6 +58,7 @@ export default function CategoryTransactions() {
       const { data: transactionsData } = await supabase
         .from("m_transaction")
         .select("*")
+        .eq("user_id", user.id)
         .gte("date", startDate)
         .lte("date", endDate);
 

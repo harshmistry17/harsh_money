@@ -18,6 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { createClient } from "@/lib/supabase/client";
+import { getCurrentUser } from "@/lib/auth";
 import type { TransactionTemplate, Account, TransactionType } from "@/lib/types/transaction";
 import { CATEGORIES } from "@/lib/constants";
 
@@ -46,15 +47,21 @@ export default function TemplateUsageDialog({
   );
 
   const supabase = createClient();
+  const user = getCurrentUser();
 
   useEffect(() => {
-    fetchAccounts();
+    if (user) {
+      fetchAccounts();
+    }
   }, []);
 
   const fetchAccounts = async () => {
+    if (!user) return;
+
     const { data } = await supabase
       .from("m_account")
       .select("id, account_name, account_color, current_amount")
+      .eq("user_id", user.id)
       .eq("is_archived", false)
       .order("account_name");
 
@@ -63,6 +70,7 @@ export default function TemplateUsageDialog({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user) return;
 
     const transaction = {
       id: crypto.randomUUID(),
@@ -75,11 +83,12 @@ export default function TemplateUsageDialog({
       timestamp: new Date().toISOString(),
     };
 
-    // Fetch existing data for the date
+    // Fetch existing data for the date AND user
     const { data: existingData } = await supabase
       .from("m_transaction")
       .select("*")
       .eq("date", date)
+      .eq("user_id", user.id)
       .single();
 
     if (existingData) {
@@ -91,12 +100,14 @@ export default function TemplateUsageDialog({
           transaction_data: updatedTransactions,
           updated_at: new Date().toISOString(),
         })
-        .eq("date", date);
+        .eq("date", date)
+        .eq("user_id", user.id);
     } else {
       // Create new record
       await supabase.from("m_transaction").insert({
         date,
         transaction_data: [transaction],
+        user_id: user.id,
       });
     }
 
@@ -118,14 +129,16 @@ export default function TemplateUsageDialog({
           await supabase
             .from("m_account")
             .update({ current_amount: transferAccount.current_amount + parseFloat(amount) })
-            .eq("id", transferAccountId);
+            .eq("id", transferAccountId)
+            .eq("user_id", user.id);
         }
       }
 
       await supabase
         .from("m_account")
         .update({ current_amount: newAmount })
-        .eq("id", accountId);
+        .eq("id", accountId)
+        .eq("user_id", user.id);
     }
 
     onSuccess();

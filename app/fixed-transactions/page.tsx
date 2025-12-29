@@ -9,6 +9,7 @@ import FixedTransactionCards from "@/components/fixed-transactions/fixed-transac
 import FixedTransactionEditDialog from "@/components/fixed-transactions/fixed-transaction-edit-dialog";
 import { createClient } from "@/lib/supabase/client";
 import type { FixedTransaction, Account } from "@/lib/types/fixed-transaction";
+import { getCurrentUser } from "@/lib/auth";
 
 export default function FixedTransactionsPage() {
   const [transactions, setTransactions] = useState<FixedTransaction[]>([]);
@@ -17,9 +18,12 @@ export default function FixedTransactionsPage() {
   const [editingTransaction, setEditingTransaction] = useState<FixedTransaction | null>(null);
 
   const supabase = createClient();
+  const user = getCurrentUser();
 
   useEffect(() => {
-    fetchData();
+    if (user) {
+      fetchData();
+    }
   }, []);
 
   const fetchData = async () => {
@@ -28,18 +32,24 @@ export default function FixedTransactionsPage() {
   };
 
   const fetchTransactions = async () => {
+    if (!user) return;
+
     const { data } = await supabase
       .from("m_fixed_transaction")
       .select("*")
+      .eq("user_id", user.id)
       .order("next_due_date", { ascending: true });
 
     if (data) setTransactions(data);
   };
 
   const fetchAccounts = async () => {
+    if (!user) return;
+
     const { data } = await supabase
       .from("m_account")
       .select("id, account_name, account_color, current_amount")
+      .eq("user_id", user.id)
       .eq("is_archived", false)
       .order("account_name");
 
@@ -60,6 +70,7 @@ export default function FixedTransactionsPage() {
   };
 
   const handleMarkNow = async (transaction: FixedTransaction) => {
+    if (!user) return;
     if (!confirm("Mark this transaction as completed now?")) return;
 
     // Create a regular transaction
@@ -81,6 +92,7 @@ export default function FixedTransactionsPage() {
       .from("m_transaction")
       .select("*")
       .eq("date", today)
+      .eq("user_id", user.id)
       .single();
 
     if (existingData) {
@@ -91,11 +103,13 @@ export default function FixedTransactionsPage() {
           transaction_data: updatedTransactions,
           updated_at: new Date().toISOString(),
         })
-        .eq("date", today);
+        .eq("date", today)
+        .eq("user_id", user.id);
     } else {
       await supabase.from("m_transaction").insert({
         date: today,
         transaction_data: [transactionData],
+        user_id: user.id,
       });
     }
 
@@ -115,14 +129,16 @@ export default function FixedTransactionsPage() {
           await supabase
             .from("m_account")
             .update({ current_amount: transferAccount.current_amount + transaction.amount })
-            .eq("id", transaction.transfer_account_id);
+            .eq("id", transaction.transfer_account_id)
+            .eq("user_id", user.id);
         }
       }
 
       await supabase
         .from("m_account")
         .update({ current_amount: newAmount })
-        .eq("id", transaction.account_id);
+        .eq("id", transaction.account_id)
+        .eq("user_id", user.id);
     }
 
     // Calculate next due date based on recurrence
@@ -148,15 +164,17 @@ export default function FixedTransactionsPage() {
     await supabase
       .from("m_fixed_transaction")
       .update({ next_due_date: nextDate.toISOString().split("T")[0] })
-      .eq("id", transaction.id);
+      .eq("id", transaction.id)
+      .eq("user_id", user.id);
 
     fetchData();
   };
 
   const handleDeleteTransaction = async (transactionId: string) => {
+    if (!user) return;
     if (!confirm("Are you sure you want to delete this fixed transaction?")) return;
 
-    await supabase.from("m_fixed_transaction").delete().eq("id", transactionId);
+    await supabase.from("m_fixed_transaction").delete().eq("id", transactionId).eq("user_id", user.id);
     fetchData();
   };
 
@@ -177,7 +195,7 @@ export default function FixedTransactionsPage() {
   }
 
   return (
-    <AuthGuard requireAdmin={true}>
+    <AuthGuard>
       <DashboardPageLayout
         header={{
           title: "Fixed Transaction",

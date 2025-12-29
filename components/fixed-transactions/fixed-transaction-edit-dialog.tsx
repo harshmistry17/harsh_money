@@ -18,6 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { createClient } from "@/lib/supabase/client";
+import { getCurrentUser } from "@/lib/auth";
 import type { FixedTransaction, Account, TransactionType, RecurrenceType } from "@/lib/types/fixed-transaction";
 import { CATEGORIES } from "@/lib/constants";
 
@@ -47,15 +48,21 @@ export default function FixedTransactionEditDialog({
   const [recurrence, setRecurrence] = useState<RecurrenceType>(transaction.recurrence);
 
   const supabase = createClient();
+  const user = getCurrentUser();
 
   useEffect(() => {
-    fetchAccounts();
+    if (user) {
+      fetchAccounts();
+    }
   }, []);
 
   const fetchAccounts = async () => {
+    if (!user) return;
+
     const { data } = await supabase
       .from("m_account")
       .select("id, account_name, account_color, current_amount")
+      .eq("user_id", user.id)
       .eq("is_archived", false)
       .order("account_name");
 
@@ -64,6 +71,7 @@ export default function FixedTransactionEditDialog({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user) return;
 
     const updatedTransaction = {
       name,
@@ -79,7 +87,8 @@ export default function FixedTransactionEditDialog({
     await supabase
       .from("m_fixed_transaction")
       .update(updatedTransaction)
-      .eq("id", transaction.id);
+      .eq("id", transaction.id)
+      .eq("user_id", user.id);
 
     onSuccess();
   };

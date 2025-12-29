@@ -5,6 +5,7 @@ import DashboardPageLayout from "@/components/dashboard/layout";
 import CuteRobotIcon from "@/components/icons/cute-robot";
 import AuthGuard from "@/components/auth/auth-guard";
 import { createClient } from "@/lib/supabase/client";
+import { getCurrentUser } from "@/lib/auth";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -34,6 +35,7 @@ export default function AccountsPage() {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAmounts, setShowAmounts] = useState<Record<string, boolean>>({});
+  const [refreshTrigger, setRefreshTrigger] = useState(Date.now());
 
   // Form state
   const [accountName, setAccountName] = useState("");
@@ -45,15 +47,21 @@ export default function AccountsPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
 
   const supabase = createClient();
+  const user = getCurrentUser();
 
   useEffect(() => {
-    fetchAccounts();
+    if (user) {
+      fetchAccounts();
+    }
   }, []);
 
   const fetchAccounts = async () => {
+    if (!user) return;
+
     const { data } = await supabase
       .from("m_account")
       .select("*")
+      .eq("user_id", user.id)
       .order("created_at", { ascending: false });
 
     if (data) setAccounts(data);
@@ -71,6 +79,7 @@ export default function AccountsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user) return;
 
     const payload = {
       account_name: accountName,
@@ -79,16 +88,18 @@ export default function AccountsPage() {
       current_amount: parseFloat(initialAmount),
       is_archived: isArchived,
       account_type: accountType,
+      user_id: user.id,
     };
 
     if (editingId) {
-      await supabase.from("m_account").update(payload).eq("id", editingId);
+      await supabase.from("m_account").update(payload).eq("id", editingId).eq("user_id", user.id);
     } else {
       await supabase.from("m_account").insert(payload);
     }
 
     resetForm();
     fetchAccounts();
+    setRefreshTrigger(Date.now()); // Trigger carousel refresh
   };
 
   const handleEdit = (a: Account) => {
@@ -101,17 +112,22 @@ export default function AccountsPage() {
   };
 
   const handleArchive = async (id: string, status: boolean) => {
+    if (!user) return;
     await supabase
       .from("m_account")
       .update({ is_archived: !status })
-      .eq("id", id);
+      .eq("id", id)
+      .eq("user_id", user.id);
     fetchAccounts();
+    setRefreshTrigger(Date.now()); // Trigger carousel refresh
   };
 
   const handleDelete = async (id: string) => {
+    if (!user) return;
     if (!confirm("Delete this account?")) return;
-    await supabase.from("m_account").delete().eq("id", id);
+    await supabase.from("m_account").delete().eq("id", id).eq("user_id", user.id);
     fetchAccounts();
+    setRefreshTrigger(Date.now()); // Trigger carousel refresh
   };
 
   const toggleShowAmount = (id: string) => {
@@ -119,7 +135,7 @@ export default function AccountsPage() {
   };
 
   return (
-    <AuthGuard requireAdmin={true}>
+    <AuthGuard>
       <DashboardPageLayout
         header={{
           title: "Accounts",
@@ -311,7 +327,7 @@ export default function AccountsPage() {
 
         {/* ===== COLUMN 3 (50%) EXPENSE OVERVIEW ===== */}
         <div className="col-span-12 lg:col-span-6">
-          <ExpenseOverviewCarousel />
+          <ExpenseOverviewCarousel refreshTrigger={refreshTrigger} />
         </div>
 
       </div>

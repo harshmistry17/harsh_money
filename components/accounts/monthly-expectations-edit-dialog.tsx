@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { createClient } from "@/lib/supabase/client";
+import { getCurrentUser } from "@/lib/auth";
 
 interface MonthlyExpectationsEditDialogProps {
   month: number;
@@ -31,17 +32,23 @@ export default function MonthlyExpectationsEditDialog({
   const [loading, setLoading] = useState(true);
 
   const supabase = createClient();
+  const user = getCurrentUser();
 
   useEffect(() => {
-    fetchExpectations();
+    if (user) {
+      fetchExpectations();
+    }
   }, []);
 
   const fetchExpectations = async () => {
+    if (!user) return;
+
     const { data } = await supabase
       .from("m_monthly_expectations")
       .select("*")
       .eq("month", month)
       .eq("year", year)
+      .eq("user_id", user.id)
       .single();
 
     if (data) {
@@ -54,10 +61,12 @@ export default function MonthlyExpectationsEditDialog({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user) return;
 
     const payload = {
       month,
       year,
+      user_id: user.id,
       expected_salary: parseFloat(expectedSalary) || 0,
       expected_freelancing: parseFloat(expectedFreelancing) || 0,
       expected_spending: parseFloat(expectedSpending) || 0,
@@ -67,7 +76,7 @@ export default function MonthlyExpectationsEditDialog({
     // Upsert (insert or update)
     await supabase
       .from("m_monthly_expectations")
-      .upsert(payload, { onConflict: "month,year" });
+      .upsert(payload, { onConflict: "month,year,user_id" });
 
     onSuccess();
   };

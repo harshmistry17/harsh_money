@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import { Roboto_Mono } from "next/font/google";
 import "./globals.css";
 import { V0Provider } from "@/lib/v0-context";
@@ -10,7 +11,7 @@ import { DashboardSidebar } from "@/components/dashboard/sidebar";
 import mockDataJson from "@/mock.json";
 import type { MockData } from "@/types/dashboard";
 import { usePathname } from "next/navigation";
-import { getCurrentUser, isAdmin } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
 
 const mockData = mockDataJson as MockData;
 
@@ -27,27 +28,47 @@ const rebelGrotesk = localFont({
 
 const isV0 = process.env["VERCEL_URL"]?.includes("vusercontent.net") ?? false;
 
+// Page titles mapping
+const pageTitles: Record<string, string> = {
+  "/": "Overview",
+  "/transactions": "Transactions",
+  "/fixed-transactions": "Fixed Transactions",
+  "/accounts": "Accounts",
+  "/projects": "Projects",
+  "/goals": "Goals",
+  "/notes": "Notes",
+  "/users": "Users",
+  "/settings": "Settings",
+  "/portfolio/profile": "Portfolio Profile",
+  "/portfolio/projects": "Portfolio Projects",
+  "/portfolio/contacts": "Contact Responses",
+  "/login": "Login",
+  "/signup": "Sign Up",
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   const pathname = usePathname();
-  const user = getCurrentUser();
-  const userIsAdmin = isAdmin();
+  const [showNavbar, setShowNavbar] = useState(false);
 
   // Public routes where navbar should not be shown
   const publicRoutes = ['/login', '/signup'];
   const isPublicRoute = publicRoutes.includes(pathname);
 
-  // Show navbar only if:
-  // 1. User is logged in
-  // 2. User is admin
-  // 3. Not on a public route
-  const showNavbar = user && userIsAdmin && !isPublicRoute;
+  // Use useEffect to check authentication on client-side only
+  useEffect(() => {
+    const user = getCurrentUser();
+    setShowNavbar(!!user && !isPublicRoute);
+  }, [pathname, isPublicRoute]);
 
-  // Show user block only if user is logged in and not on public route
-  const showUserBlock = user && !isPublicRoute;
+  // Update document title based on current page
+  useEffect(() => {
+    const pageTitle = pageTitles[pathname] || "Dashboard";
+    document.title = `M.O.N.E.Y. - ${pageTitle}`;
+  }, [pathname]);
 
   return (
     <html lang="en" className="dark">
@@ -77,9 +98,6 @@ export default function RootLayout({
                 <div className="col-span-1 lg:col-span-10">{children}</div>
               </div>
             </SidebarProvider>
-          ) : showUserBlock ? (
-            // For regular users - show only user block with coming-soon page
-            <div className="w-full">{children}</div>
           ) : (
             // For non-authenticated users (login/signup pages)
             <div className="w-full">{children}</div>

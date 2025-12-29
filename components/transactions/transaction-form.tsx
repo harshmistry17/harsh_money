@@ -15,6 +15,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import type { Account, TransactionType } from "@/lib/types/transaction";
 import { CATEGORIES } from "@/lib/constants";
+import { getCurrentUser } from "@/lib/auth";
 
 interface TransactionFormProps {
   onSubmit: () => void;
@@ -31,15 +32,21 @@ export default function TransactionForm({ onSubmit }: TransactionFormProps) {
   const [transferAccountId, setTransferAccountId] = useState("");
 
   const supabase = createClient();
+  const user = getCurrentUser();
 
   useEffect(() => {
-    fetchAccounts();
+    if (user) {
+      fetchAccounts();
+    }
   }, []);
 
   const fetchAccounts = async () => {
-    const { data } = await supabase
+    if (!user) return;
+
+    const { data} = await supabase
       .from("m_account")
       .select("id, account_name, account_color, current_amount")
+      .eq("user_id", user.id)
       .eq("is_archived", false)
       .order("account_name");
 
@@ -48,6 +55,7 @@ export default function TransactionForm({ onSubmit }: TransactionFormProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user) return;
 
     const transaction = {
       id: crypto.randomUUID(),
@@ -65,6 +73,7 @@ export default function TransactionForm({ onSubmit }: TransactionFormProps) {
       .from("m_transaction")
       .select("*")
       .eq("date", date)
+      .eq("user_id", user.id)
       .single();
 
     if (existingData) {
@@ -76,12 +85,14 @@ export default function TransactionForm({ onSubmit }: TransactionFormProps) {
           transaction_data: updatedTransactions,
           updated_at: new Date().toISOString(),
         })
-        .eq("date", date);
+        .eq("date", date)
+        .eq("user_id", user.id);
     } else {
       // Create new record
       await supabase.from("m_transaction").insert({
         date,
         transaction_data: [transaction],
+        user_id: user.id,
       });
     }
 
@@ -103,14 +114,16 @@ export default function TransactionForm({ onSubmit }: TransactionFormProps) {
           await supabase
             .from("m_account")
             .update({ current_amount: transferAccount.current_amount + parseFloat(amount) })
-            .eq("id", transferAccountId);
+            .eq("id", transferAccountId)
+            .eq("user_id", user.id);
         }
       }
 
       await supabase
         .from("m_account")
         .update({ current_amount: newAmount })
-        .eq("id", accountId);
+        .eq("id", accountId)
+        .eq("user_id", user.id);
     }
 
     // Reset form

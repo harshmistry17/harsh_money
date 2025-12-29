@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Plus, Edit, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { getCurrentUser } from "@/lib/auth";
 import type { TransactionTemplate } from "@/lib/types/transaction";
 import {
   Dialog,
@@ -28,15 +29,21 @@ export default function QuickTemplates({ onTemplateUsed }: QuickTemplatesProps) 
   const [editingTemplate, setEditingTemplate] = useState<TransactionTemplate | null>(null);
 
   const supabase = createClient();
+  const user = getCurrentUser();
 
   useEffect(() => {
-    fetchTemplates();
+    if (user) {
+      fetchTemplates();
+    }
   }, []);
 
   const fetchTemplates = async () => {
+    if (!user) return;
+
     const { data } = await supabase
       .from("m_template")
       .select("*")
+      .eq("user_id", user.id)
       .order("created_at", { ascending: false });
 
     if (data) setTemplates(data);
@@ -64,9 +71,10 @@ export default function QuickTemplates({ onTemplateUsed }: QuickTemplatesProps) 
 
   const handleDeleteTemplate = async (e: React.MouseEvent, templateId: string) => {
     e.stopPropagation();
+    if (!user) return;
     if (!confirm("Are you sure you want to delete this template?")) return;
 
-    await supabase.from("m_template").delete().eq("id", templateId);
+    await supabase.from("m_template").delete().eq("id", templateId).eq("user_id", user.id);
     fetchTemplates();
   };
 

@@ -7,29 +7,41 @@ import { Card, CardContent } from "@/components/ui/card";
 import ExpenseOverviewCard from "./expense-overview-card";
 import MonthlyExpectationsEditDialog from "./monthly-expectations-edit-dialog";
 import { createClient } from "@/lib/supabase/client";
+import { getCurrentUser } from "@/lib/auth";
 import type { ExpenseOverviewData, CategoryWiseAmount } from "@/lib/types/expense-overview";
 
-export default function ExpenseOverviewCarousel() {
+interface ExpenseOverviewCarouselProps {
+  refreshTrigger?: number; // Timestamp to trigger refresh
+}
+
+export default function ExpenseOverviewCarousel({ refreshTrigger }: ExpenseOverviewCarouselProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [overviewData, setOverviewData] = useState<ExpenseOverviewData[]>([]);
   const [loading, setLoading] = useState(true);
   const [editingMonth, setEditingMonth] = useState<{ month: number; year: number } | null>(null);
 
   const supabase = createClient();
+  const user = getCurrentUser();
 
   useEffect(() => {
-    fetchOverviewData();
-  }, []);
+    if (user) {
+      fetchOverviewData();
+    }
+  }, [refreshTrigger]); // Re-run when refreshTrigger changes
 
   const fetchOverviewData = async () => {
+    if (!user) return;
+
     try {
       const monthsData: ExpenseOverviewData[] = [];
 
-      // Start from December 2025 and generate 12 months forward
-      const startDate = new Date(2025, 11, 1); // December 2025 (month is 0-indexed)
+      // Dynamic date range: Start 3 months before current month for context
       const currentDate = new Date();
       const currentMonth = currentDate.getMonth() + 1;
       const currentYear = currentDate.getFullYear();
+
+      // Start 3 months before current month (shows 3 past + current + 8 future = 12 total)
+      const startDate = new Date(currentYear, currentDate.getMonth() - 3, 1);
       let currentMonthIndex = -1;
 
       // First pass: collect data for all months and ensure records exist
@@ -46,21 +58,23 @@ export default function ExpenseOverviewCarousel() {
           currentMonthIndex = i;
         }
 
-        // Fetch or create monthly expectations for this month
-        let { data: expectationsData } = await supabase
+        // Fetch existing expectations or create if doesn't exist
+        let { data: expectationsData, error: fetchError } = await supabase
           .from("m_monthly_expectations")
           .select("*")
           .eq("month", month)
           .eq("year", year)
+          .eq("user_id", user.id)
           .single();
 
-        // If no record exists, create one
-        if (!expectationsData) {
-          const { data: newRecord } = await supabase
+        // If record doesn't exist, create it with default values
+        if (!expectationsData && fetchError?.code === 'PGRST116') {
+          const { data: newRecord, error: insertError } = await supabase
             .from("m_monthly_expectations")
             .insert({
               month,
               year,
+              user_id: user.id,
               expected_salary: 0,
               expected_freelancing: 0,
               expected_spending: 0,
@@ -69,13 +83,27 @@ export default function ExpenseOverviewCarousel() {
             .select()
             .single();
 
+          if (insertError) {
+            console.error(`Error inserting month ${month}/${year}:`, insertError);
+            continue; // Skip this month if there's an error
+          }
+
           expectationsData = newRecord;
+        } else if (fetchError) {
+          console.error(`Error fetching month ${month}/${year}:`, fetchError);
+          continue;
+        }
+
+        if (!expectationsData) {
+          console.warn(`No data returned for month ${month}/${year}`);
+          continue;
         }
 
         // Fetch accounts (excluding cash and insurance)
         const { data: accountsData } = await supabase
           .from("m_account")
           .select("*")
+          .eq("user_id", user.id)
           .not("account_type", "in", '("cash","insurance")');
 
         const accountsTotal = accountsData?.reduce((sum, acc) => sum + (acc.current_amount ?? 0), 0) ?? 0;
@@ -88,6 +116,7 @@ export default function ExpenseOverviewCarousel() {
         const { data: transactionsData } = await supabase
           .from("m_transaction")
           .select("*")
+          .eq("user_id", user.id)
           .gte("date", startDateStr)
           .lte("date", endDateStr);
 
@@ -218,7 +247,8 @@ export default function ExpenseOverviewCarousel() {
             updated_at: new Date().toISOString(),
           })
           .eq("month", currentMonthData.month)
-          .eq("year", currentMonthData.year);
+          .eq("year", currentMonthData.year)
+          .eq("user_id", user.id);
       }
 
       setOverviewData(monthsData);

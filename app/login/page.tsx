@@ -21,14 +21,10 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      const user = await login(email, password);
+      await login(email, password);
 
-      // Redirect based on role
-      if (user.role === 'admin') {
-        router.push('/');
-      } else {
-        router.push('/coming-soon');
-      }
+      // Redirect to dashboard
+      router.push('/');
     } catch (err: any) {
       setError(err.message || "Login failed");
     } finally {
